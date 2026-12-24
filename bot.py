@@ -24,7 +24,7 @@ user_drafts: dict[int, dict] = {}
 def main_menu() -> types.ReplyKeyboardMarkup:
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     markup.row("Список техники", "Добавить устройство")
-    markup.row("Найти по номеру")
+    markup.row("Найти по номеру", "Выгрузить CSV")
     return markup
 
 
@@ -47,6 +47,7 @@ def card_keyboard(inv_number: str) -> types.InlineKeyboardMarkup:
     )
     markup.row(
         types.InlineKeyboardButton("Показать QR-код", callback_data=f"qr:{inv_number}"),
+        types.InlineKeyboardButton("История изменений", callback_data=f"hist:{inv_number}"),
     )
     return markup
 
@@ -110,6 +111,17 @@ def handle_list(message: types.Message) -> None:
         "Выберите устройство, чтобы открыть карточку:",
         reply_markup=markup,
     )
+
+
+@bot.message_handler(func=lambda m: m.text == "Выгрузить CSV")
+def handle_export_csv(message: types.Message) -> None:
+    csv_path = db.export_devices_csv(DB_PATH)
+    with open(csv_path, "rb") as doc:
+        bot.send_document(
+            message.chat.id,
+            doc,
+            caption="Актуальный реестр оборудования (CSV для Excel).",
+        )
 
 
 @bot.message_handler(func=lambda m: m.text == "Найти по номеру")
@@ -204,6 +216,22 @@ def handle_qr(call: types.CallbackQuery) -> None:
     inv_number = call.data.split(":", 1)[1]
     bot.answer_callback_query(call.id)
     send_device_qr(call.message.chat.id, inv_number)
+
+
+@bot.callback_query_handler(func=lambda c: c.data and c.data.startswith("hist:"))
+def handle_history(call: types.CallbackQuery) -> None:
+    inv_number = call.data.split(":", 1)[1]
+    bot.answer_callback_query(call.id)
+    rows = db.get_device_history(DB_PATH, inv_number)
+    if not rows:
+        bot.send_message(call.message.chat.id, f"Для {inv_number} изменений пока не зафиксировано.")
+        return
+    lines = [f"История изменений {inv_number}:"]
+    for row in rows:
+        lines.append(
+            f"- {row['changed_at']} | {row['field_name']}: {row['old_value']} -> {row['new_value']}"
+        )
+    bot.send_message(call.message.chat.id, "\n".join(lines))
 
 
 @bot.callback_query_handler(func=lambda c: c.data and c.data.startswith("edit_loc:"))

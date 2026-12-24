@@ -4,3 +4,4 @@ __pycache__/
 *.pyc 
 qr_codes/ 
 inventory.db
+inventory_export.csv
