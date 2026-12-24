@@ -1,0 +1,6 @@
+.env 
+.venv/ 
+__pycache__/ 
+*.pyc 
+qr_codes/ 
+inventory.db
